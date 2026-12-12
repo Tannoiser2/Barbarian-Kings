@@ -41,8 +41,8 @@ var cam_pitch := deg_to_rad(52.0)
 var cam_dist := 24.0
 var _trascina := 0
 var _ultimo_mouse := Vector2.ZERO
-var _tocchi := {}
-var _dist_pizzico := 0.0
+## Gesti con le dita (iPad): un dito sposta, due dita pizzicano, ruotano e inclinano.
+var tocco := ToccoMappa.new()
 var _scena_cache := {}
 var _misura_cache := {}
 var figure := {}               # id unità -> Node3D
@@ -577,22 +577,20 @@ func _sposta(delta_schermo: Vector2) -> void:
 	_aggiorna_cam()
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventScreenTouch:
-		if e.pressed:
-			_tocchi[e.index] = e.position
-		else:
-			_tocchi.erase(e.index)
-		_dist_pizzico = 0.0
+	var g := tocco.evento(e)
+	if not g.is_empty():
+		if g["clic"]:
+			var p := _provincia_sotto(g["centro"])
+			if p > 0:
+				provincia_cliccata.emit(p)
+		cam_dist /= g["zoom"]
+		cam_yaw -= g["ruota"]                 # la mappa gira nello stesso verso delle dita
+		cam_pitch += g["inclina"] * 0.004     # due dita che salgono: vista più radente
+		# la mappa segue il dito (in _sposta la x è nel verso del mouse, qui va invertita)
+		_sposta(Vector2(-g["sposta"].x, g["sposta"].y))
 		return
-	if e is InputEventScreenDrag:
-		_tocchi[e.index] = e.position
-		if _tocchi.size() >= 2:
-			var k := _tocchi.keys()
-			var d: float = (_tocchi[k[0]] as Vector2).distance_to(_tocchi[k[1]])
-			if _dist_pizzico > 0:
-				cam_dist *= _dist_pizzico / maxf(d, 1.0)
-				_aggiorna_cam()
-			_dist_pizzico = d
+	# gli eventi del mouse simulati dal tocco sono già gestiti sopra
+	if ToccoMappa.mouse_finto(e):
 		return
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
